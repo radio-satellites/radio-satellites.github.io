@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Open UTS email database</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-subtle: #f1f3f6;
+      --border: #e2e5ea;
+      --border-strong: #cbd1db;
+      --text: #111827;
+      --text-secondary: #4b5563;
+      --text-muted: #6b7280;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-soft: #eff6ff;
+      --ok: #15803d;
+      --err: #b91c1c;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --warn: #b45309;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius-lg: 16px;
+      --radius-md: 10px;
+      --radius-sm: 8px;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 860px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      padding: 44px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px 7px 14px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-dot.ready { background: var(--ok); }
+    .status-dot.loading { background: var(--warn); }
+    .status-dot.error { background: var(--err); }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .icon-btn:hover:not(:disabled) {
+      background: var(--border);
+      color: var(--text);
+    }
+
+    .icon-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .label-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .field-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .help-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .help-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: help;
+      line-height: 1;
+      transition: all 0.15s ease;
+    }
+
+    .help-wrap:hover .help-icon,
+    .help-wrap:focus-within .help-icon {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .tooltip {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 10px);
+      width: 340px;
+      padding: 16px 18px;
+      border-radius: var(--radius-md);
+      background: var(--text);
+      color: #f9fafb;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.22);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-4px);
+      transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s ease;
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    .help-wrap:hover .tooltip,
+    .help-wrap:focus-within .tooltip {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .tooltip h4 {
+      margin: 0 0 8px;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #93c5fd;
+    }
+
+    .tooltip ul {
+      margin: 0 0 10px;
+      padding-left: 16px;
+    }
+
+    .tooltip li {
+      margin-bottom: 5px;
+    }
+
+    .tooltip code {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #ffffff;
+    }
+
+    .tooltip .syntax-box {
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 0.8rem;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .expr-input {
+      flex: 1;
+      height: 54px;
+      padding: 0 18px;
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      color: var(--text);
+      background: var(--surface);
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .expr-input::placeholder {
+      color: #9ca3af;
+    }
+
+    .expr-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.12);
+    }
+
+    .btn {
+      height: 54px;
+      padding: 0 28px;
+      border: none;
+      border-radius: var(--radius-md);
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.05s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      height: 36px;
+      padding: 0 14px;
+      font-size: 0.85rem;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-subtle);
+    }
+
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 28px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .output-panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      overflow: hidden;
+    }
+
+    .output-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      min-height: 54px;
+    }
+
+    .output-status {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .output-status.ok { color: var(--ok); }
+    .output-status.err { color: var(--err); }
+
+    .result-area {
+      width: 100%;
+      min-height: 220px;
+      padding: 18px;
+      border: none;
+      outline: none;
+      resize: vertical;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      line-height: 1.65;
+    }
+
+    .result-area::placeholder {
+      color: #9ca3af;
+      font-family: var(--font-sans);
+    }
+
+    .notice {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--err-bg);
+      border: 1px solid var(--err-border);
+      color: var(--err);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .notice strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 600px) {
+      .card {
+        padding: 28px 20px;
+      }
+      .input-row {
+        flex-direction: column;
+      }
+      .btn {
+        width: 100%;
+      }
+      .tooltip {
+        left: -120px;
+        width: 290px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <header class="header">
+      <div class="title-group">
+        <h1>Open UTS email database</h1>
+      </div>
+
+      <div class="status-pill" aria-live="polite">
+        <span id="statusDot" class="status-dot loading"></span>
+        <span id="statusMsg">Loading database...</span>
+        <button id="refreshBtn" class="icon-btn" type="button" title="Reload database">Reload</button>
+      </div>
+    </header>
+
+    <form id="filterForm">
+      <div class="label-row">
+        <label class="field-label" for="expressionInput">
+          Tag expression
+        </label>
+        <div class="help-wrap">
+          <span class="help-icon" tabindex="0" aria-label="Tag sorting help">?</span>
+          <div class="tooltip" role="tooltip">
+            <h4>Available Tags</h4>
+            <ul>
+              <li><code>ALL</code> — Matches every valid email.</li>
+              <li><code>YYYY</code> — Graduation year (e.g. <code>2027</code>, <code>2028</code>).</li>
+              <li><code>M</code> / <code>F</code> — Gender sorting.</li>
+              <li><code>DNS</code> — Do Not Send (addresses that have errors when trying to reach them). Excluded by default unless included in your query.</li>
+            </ul>
+            <h4>Syntax</h4>
+            <div class="syntax-box">
+              Combine tags using <code>AND</code>, <code>OR</code>, and parentheses <code>( )</code>.<br />
+              <code>AND</code> runs before <code>OR</code>.<br />
+              Example: <code>(2027 OR 2028) AND M</code>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <input
+          id="expressionInput"
+          class="expr-input"
+          type="text"
+          placeholder="e.g. (2027 OR 2028) AND M"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="runBtn" class="btn btn-primary" type="submit" disabled>Filter</button>
+      </div>
+    </form>
+
+    <div class="examples">
+      <span>Examples:</span>
+      <button class="chip" type="button" data-expr="ALL">ALL</button>
+      <button class="chip" type="button" data-expr="2027 AND M">2027 AND M</button>
+      <button class="chip" type="button" data-expr="2027 OR M">2027 OR M</button>
+      <button class="chip" type="button" data-expr="M">M</button>
+      <button class="chip" type="button" data-expr="(2027 OR 2028) AND M">(2027 OR 2028) AND M</button>
+      <button class="chip" type="button" data-expr="DNS">DNS</button>
+      <button class="chip" type="button" data-expr="2027 AND DNS">2027 AND DNS</button>
+    </div>
+
+    <section class="output-panel">
+      <div class="output-header">
+        <span id="outputTitle" class="output-status">Waiting for a tag expression</span>
+        <button id="copyBtn" class="btn btn-secondary hidden" type="button">Copy emails</button>
+      </div>
+      <textarea
+        id="resultArea"
+        class="result-area"
+        readonly
+        placeholder="Matching email addresses will appear here, separated by commas."
+      ></textarea>
+    </section>
+
+    <div id="invalidBox" class="notice hidden">
+      <strong>Skipped invalid email addresses</strong>
+      <span id="invalidList"></span>
+    </div>
+  </main>
+
+  <script>
+    // ============ CONFIGURATION ============
+    const SHEET_ID = "13gxHZkeKkJ_yfEqMb7X36Pv4xEtjEcczzTLgGrWrRkk";
+    const GID = "0";
+    const EMAIL_COLUMN = "email";
+    const TAGS_COLUMN = "tags";
+
+    const SHEET_URL =
+      `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
+
+    let database = [];
+
+    // ============ DOM ============
+    const statusDot = document.getElementById("statusDot");
+    const statusMsg = document.getElementById("statusMsg");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const runBtn = document.getElementById("runBtn");
+    const filterForm = document.getElementById("filterForm");
+    const expressionInput = document.getElementById("expressionInput");
+    const outputTitle = document.getElementById("outputTitle");
+    const resultArea = document.getElementById("resultArea");
+    const copyBtn = document.getElementById("copyBtn");
+    const invalidBox = document.getElementById("invalidBox");
+    const invalidList = document.getElementById("invalidList");
+
+    // ============ CSV PARSER ============
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ",") {
+            row.push(field);
+            field = "";
+          } else if (ch === "\n") {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+          } else if (ch !== "\r") {
+            field += ch;
+          }
+        }
+      }
+
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+
+      if (rows.length === 0) return [];
+
+      const headers = rows[0].map((h) => h.trim().toLowerCase());
+      const emailIdx = headers.indexOf(EMAIL_COLUMN);
+      const tagsIdx = headers.indexOf(TAGS_COLUMN);
+
+      if (emailIdx === -1) throw new Error(`Missing column: ${EMAIL_COLUMN}`);
+      if (tagsIdx === -1) throw new Error(`Missing column: ${TAGS_COLUMN}`);
+
+      return rows.slice(1).map((r) => ({
+        email: r[emailIdx] ?? "",
+        tags: r[tagsIdx] ?? ""
+      }));
+    }
+
+    // ============ TAG LANGUAGE ============
+    function compileFilter(expression) {
+      const expr = expression.toUpperCase().trim();
+
+      if (expr === "ALL") {
+        return () => true;
+      }
+
+      const tokens = expr.match(/\d{4}|DNS|AND|OR|[MF]|\(|\)/g);
+      const compact = expr.replace(/\s+/g, "");
+
+      if (!tokens || tokens.join("") !== compact) {
+        throw new Error("Invalid characters in tag expression.");
+      }
+
+      let position = 0;
+      const peek = () => (position < tokens.length ? tokens[position] : null);
+
+      function parseAtom() {
+        const token = peek();
+
+        if (token === "(") {
+          position++;
+          const result = parseOr();
+          if (peek() !== ")") {
+            throw new Error("Missing closing parenthesis.");
+          }
+          position++;
+          return result;
+        }
+
+        if (token === null || token === "AND" || token === "OR" || token === ")") {
+          throw new Error("Expected a tag.");
+        }
+
+        position++;
+        return (tags) => tags.has(token);
+      }
+
+      function parseAnd() {
+        let result = parseAtom();
+        while (peek() === "AND") {
+          position++;
+          const right = parseAtom();
+          const left = result;
+          result = (tags) => left(tags) && right(tags);
+        }
+        return result;
+      }
+
+      function parseOr() {
+        let result = parseAnd();
+        while (peek() === "OR") {
+          position++;
+          const right = parseAnd();
+          const left = result;
+          result = (tags) => left(tags) || right(tags);
+        }
+        return result;
+      }
+
+      const result = parseOr();
+
+      if (position !== tokens.length) {
+        throw new Error("Unexpected token in tag expression.");
+      }
+
+      return result;
+    }
+
+    function parseTags(value) {
+      if (!value) return new Set();
+      return new Set(
+        String(value)
+          .split(",")
+          .map((t) => t.trim().toUpperCase())
+          .filter(Boolean)
+      );
+    }
+
+    function getRecipients(rows, expression) {
+      const matches = compileFilter(expression);
+      const explicitlyRequestsDns = expression.toUpperCase().includes("DNS");
+
+      const recipients = [];
+      const invalid = [];
+      const seen = new Set();
+      const emailRegex = /^[^@\s,]+@[^@\s,]+\.[^@\s,]+$/;
+
+      for (const row of rows) {
+        const tags = parseTags(row.tags);
+
+        if (!explicitlyRequestsDns && tags.has("DNS")) {
+          continue;
+        }
+
+        if (!matches(tags)) {
+          continue;
+        }
+
+        const email = String(row.email).trim();
+        if (!email || email.toLowerCase() === "nan") {
+          continue;
+        }
+
+        if (!emailRegex.test(email)) {
+          invalid.push(email);
+          continue;
+        }
+
+        const key = email.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          recipients.push(email);
+        }
+      }
+
+      return { recipients, invalid };
+    }
+
+    // ============ DATABASE LOADER ============
+    function setStatus(state, message) {
+      statusDot.className = `status-dot ${state}`;
+      statusMsg.textContent = message;
+    }
+
+    async function downloadDatabase() {
+      setStatus("loading", "Loading database...");
+      runBtn.disabled = true;
+      refreshBtn.disabled = true;
+
+      try {
+        const response = await fetch(SHEET_URL, { cache: "no-store" });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const csvText = await response.text();
+        database = parseCSV(csvText);
+
+        setStatus("ready", `${database.length} records loaded`);
+        runBtn.disabled = false;
+      } catch (err) {
+        database = [];
+        setStatus("error", `Load failed (${err.message})`);
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    // ============ EVENTS ============
+    filterForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const expression = expressionInput.value.trim();
+
+      invalidBox.classList.add("hidden");
+      invalidList.textContent = "";
+      copyBtn.classList.add("hidden");
+
+      try {
+        const { recipients, invalid } = getRecipients(database, expression);
+
+        if (invalid.length > 0) {
+          invalidList.textContent = invalid.join(", ");
+          invalidBox.classList.remove("hidden");
+        }
+
+        if (recipients.length === 0) {
+          outputTitle.className = "output-status";
+          outputTitle.textContent = "No matching recipients.";
+          resultArea.value = "";
+          return;
+        }
+
+        outputTitle.className = "output-status ok";
+        outputTitle.textContent = `Matched ${recipients.length} email${recipients.length === 1 ? "" : "s"}`;
+        resultArea.value = recipients.join(", ");
+        copyBtn.classList.remove("hidden");
+      } catch (err) {
+        outputTitle.className = "output-status err";
+        outputTitle.textContent = `Filter error: ${err.message}`;
+        resultArea.value = "";
+      }
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!resultArea.value) return;
+      try {
+        await navigator.clipboard.writeText(resultArea.value);
+      } catch {
+        resultArea.select();
+        document.execCommand("copy");
+      }
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => { copyBtn.textContent = "Copy emails"; }, 1500);
+    });
+
+    refreshBtn.addEventListener("click", downloadDatabase);
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        expressionInput.value = chip.dataset.expr;
+        expressionInput.focus();
+      });
+    });
+
+    // Boot
+    downloadDatabase();
+  </script>
+</body>
+</html>
